@@ -1,0 +1,13 @@
+.git
+.venv
+.pytest_cache
+.tmp_pytest
+.test_runtime
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.env
+data
+logs
+tests/.test_runtime
