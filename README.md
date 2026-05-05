@@ -8,7 +8,7 @@ Automatizacion en Python para Windows que revisa un correo de facturas de compra
 - Descarga todos los adjuntos `.rar` y `.zip` encontrados en correos recientes.
 - Extrae XML y PDF desde cada archivo comprimido. Para `.rar` usa `rarfile` con fallback a `7-Zip` o `UnRAR`; para `.zip` usa `zipfile` de Python.
 - Parsea el XML DIAN/UBL y extrae datos del emisor, adquiriente, impuestos, subtotal, total, moneda y CUFE.
-- Extrae tambien `TaxLevelCode` como responsabilidad fiscal y separa nombres/apellidos cuando identifica personas naturales con CC/CE/Pasaporte.
+- Extrae tambien `TaxLevelCode` como responsabilidad fiscal y separa nombres/apellidos del emisor cuando identifica personas naturales con CC/CE/Pasaporte.
 - Guarda un TXT por factura, actualiza un CSV consolidado y registra todo en SQLite.
 - Nunca duplica una factura en `C:\FacturasDIAN\salida`.
 
@@ -47,7 +47,7 @@ Por ahora la inferencia automatica marca:
 
 Para evitar suposiciones erradas, otros codigos se guardan tal cual sin forzar `ordinario`.
 
-Si el tipo de identificacion corresponde a persona natural, por ejemplo `CC`, el sistema ademas separa:
+Si el tipo de identificacion del emisor corresponde a persona natural, por ejemplo `CC`, el sistema ademas separa:
 
 - `nombre1`
 - `nombre2`

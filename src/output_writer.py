@@ -32,10 +32,6 @@ CSV_COLUMNS = [
     "razon_social_adquiriente",
     "responsabilidad_fiscal_adquiriente",
     "regimen_fiscal_adquiriente",
-    "nombre1_adquiriente",
-    "nombre2_adquiriente",
-    "apellido1_adquiriente",
-    "apellido2_adquiriente",
     "excluido",
     "exento",
     "base_iva",
@@ -73,10 +69,6 @@ TXT_FIELDS = [
     "razon_social_adquiriente",
     "responsabilidad_fiscal_adquiriente",
     "regimen_fiscal_adquiriente",
-    "nombre1_adquiriente",
-    "nombre2_adquiriente",
-    "apellido1_adquiriente",
-    "apellido2_adquiriente",
     "excluido",
     "exento",
     "base_iva",
@@ -146,18 +138,11 @@ class OutputWriter:
         pdf_paths: list[Path],
         processing_day: str | None = None,
     ) -> dict[str, str]:
-        day = processing_day or current_day_folder()
-        slug = self.build_invoice_slug(invoice_data)
-        txt_path = self.paths.output_dir / day / f"{slug}.txt"
-        processed_dir = self.paths.processed_dir / day / slug
-        routed_xml = processed_dir / xml_path.name
-        routed_pdfs = [processed_dir / pdf_path.name for pdf_path in unique_paths(pdf_paths)]
         return {
-            "ruta_txt": str(txt_path),
-            "ruta_xml": str(routed_xml),
-            "ruta_pdf": "|".join(str(path) for path in routed_pdfs),
+            "ruta_txt": "",
+            "ruta_xml": "",
+            "ruta_pdf": "",
             "fecha_procesamiento": current_timestamp(),
-            "processed_dir": str(processed_dir),
         }
 
     def check_csv_duplicate(self, invoice_data: dict[str, Any]) -> tuple[str, str] | None:
@@ -183,44 +168,34 @@ class OutputWriter:
         if duplicate:
             raise OutputDuplicateError(reason=duplicate[0], value=duplicate[1])
 
-        processed_dir = Path(planned_paths["processed_dir"])
-        processed_dir.mkdir(parents=True, exist_ok=True)
-
-        copied_xml = processed_dir / xml_path.name
-        shutil.copy2(xml_path, copied_xml)
-
-        copied_pdfs: list[Path] = []
-        for pdf_path in unique_paths(pdf_paths):
-            if not pdf_path.exists():
-                continue
-            target_pdf = processed_dir / pdf_path.name
-            shutil.copy2(pdf_path, target_pdf)
-            copied_pdfs.append(target_pdf)
-
-        txt_path = Path(planned_paths["ruta_txt"])
-        txt_path.parent.mkdir(parents=True, exist_ok=True)
-        self._write_txt_file(invoice_data, txt_path)
-
-        final_paths = {
-            "ruta_txt": str(txt_path),
-            "ruta_xml": str(copied_xml),
-            "ruta_pdf": "|".join(str(path) for path in copied_pdfs),
-            "fecha_procesamiento": planned_paths["fecha_procesamiento"],
+        return {
+            "ruta_txt": "",
+            "ruta_xml": "",
+            "ruta_pdf": "",
+            "fecha_procesamiento": planned_paths.get("fecha_procesamiento", current_timestamp()),
         }
-        self._append_csv(invoice_data, final_paths)
-        return final_paths
 
     def copy_error_artifacts(self, files: list[Path]) -> list[Path]:
-        error_dir = self.paths.error_dir / current_day_folder()
-        error_dir.mkdir(parents=True, exist_ok=True)
-        copied: list[Path] = []
-        for file_path in unique_paths(files):
-            if not file_path.exists():
-                continue
-            target = error_dir / file_path.name
-            shutil.copy2(file_path, target)
-            copied.append(target)
-        return copied
+        return []
+
+    def append_csv(self, invoice_data: dict[str, Any], paths: dict[str, str]) -> None:
+        self._append_csv(invoice_data, paths)
+
+    def cleanup_temporary_artifacts(
+        self,
+        archive_path: Path,
+        extraction_dir: Path | None,
+        *,
+        cleanup_archive: bool,
+    ) -> None:
+        if extraction_dir and extraction_dir.exists():
+            shutil.rmtree(extraction_dir, ignore_errors=True)
+        if cleanup_archive and archive_path.exists():
+            try:
+                archive_path.unlink()
+            except OSError:
+                if self.logger:
+                    self.logger.warning("No fue posible eliminar el archivo temporal %s", archive_path)
 
     def _write_txt_file(self, invoice_data: dict[str, Any], txt_path: Path) -> None:
         lines: list[str] = []
@@ -265,10 +240,6 @@ class OutputWriter:
             "razon_social_adquiriente": invoice_data.get("razon_social_adquiriente", ""),
             "responsabilidad_fiscal_adquiriente": invoice_data.get("responsabilidad_fiscal_adquiriente", ""),
             "regimen_fiscal_adquiriente": invoice_data.get("regimen_fiscal_adquiriente", ""),
-            "nombre1_adquiriente": invoice_data.get("nombre1_adquiriente", ""),
-            "nombre2_adquiriente": invoice_data.get("nombre2_adquiriente", ""),
-            "apellido1_adquiriente": invoice_data.get("apellido1_adquiriente", ""),
-            "apellido2_adquiriente": invoice_data.get("apellido2_adquiriente", ""),
             "excluido": decimal_to_string(invoice_data.get("excluido", "0")),
             "exento": decimal_to_string(invoice_data.get("exento", "0")),
             "base_iva": decimal_to_string(invoice_data.get("base_iva", "0")),

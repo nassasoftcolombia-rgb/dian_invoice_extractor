@@ -61,7 +61,7 @@ def test_supabase_writer_enabled_only_with_full_settings():
     assert enabled.enabled is True
 
 
-def test_supabase_payload_uses_cufe_as_dedupe_key():
+def test_supabase_payload_only_keeps_business_fields():
     writer = SupabaseWriter(
         SimpleNamespace(
             enabled=True,
@@ -72,8 +72,12 @@ def test_supabase_payload_uses_cufe_as_dedupe_key():
     )
     payload = writer._build_payload(_sample_invoice(), _sample_paths())
 
-    assert payload["dedupe_key"] == "CUFE-1"
     assert payload["cufe"] == "CUFE-1"
-    assert payload["hash_xml"] == "HASH-1"
     assert payload["descuento"] == "50.00"
     assert payload["total"] == "1190.00"
+    assert "hash_xml" not in payload
+    assert "ruta_txt" not in payload
+    assert "archivo_xml" not in payload
+    assert "archivo_pdf" not in payload
+    assert "message_id" not in payload
+    assert "advertencias" not in payload

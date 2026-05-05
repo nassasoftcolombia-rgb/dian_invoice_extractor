@@ -231,7 +231,7 @@ def test_parse_invoice_with_missing_fields():
     assert result["estado_procesamiento"] == "OK"
 
 
-def test_parse_person_natural_name_parts_for_cc():
+def test_parse_person_natural_name_parts_for_cc_only_keep_full_name():
     tmp_path = _new_test_dir()
     xml = _build_invoice_xml(
         customer_name="HECTOR FABIO MARIN AREHORTUA",
@@ -241,10 +241,11 @@ def test_parse_person_natural_name_parts_for_cc():
     result = parse_invoice_xml(str(_write_xml(tmp_path, xml, name="persona_cc.xml")))
 
     assert result["tipo_identificacion_adquiriente"] == "CC"
-    assert result["nombre1_adquiriente"] == "HECTOR"
-    assert result["nombre2_adquiriente"] == "FABIO"
-    assert result["apellido1_adquiriente"] == "MARIN"
-    assert result["apellido2_adquiriente"] == "AREHORTUA"
+    assert result["razon_social_adquiriente"] == "HECTOR FABIO MARIN AREHORTUA"
+    assert "nombre1_adquiriente" not in result
+    assert "nombre2_adquiriente" not in result
+    assert "apellido1_adquiriente" not in result
+    assert "apellido2_adquiriente" not in result
 
 
 def test_parse_invoice_hash_and_fallback_key_are_populated():

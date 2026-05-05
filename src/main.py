@@ -26,6 +26,7 @@ class RarSource:
     remitente: str = ""
     asunto: str = ""
     filename: str = ""
+    cleanup_archive: bool = True
 
 
 @dataclass
@@ -70,116 +71,126 @@ def process_sources(
         summary.archivos_comprimidos_procesados += 1
         if source.message_id:
             message_statuses.setdefault(source.message_id, "processed")
-
+        extraction = None
         try:
-            extraction = extractor.extract(source.archive_path)
-            logger.info("Archivo comprimido extraido: %s", source.archive_path)
-        except Exception as exc:  # pragma: no cover
-            logger.exception("Error de extraccion al procesar %s", source.archive_path)
-            writer.copy_error_artifacts([source.archive_path])
-            summary.errores += 1
-            if source.message_id:
-                message_statuses[source.message_id] = "error"
-            continue
-
-        if extraction.errors:
-            for error in extraction.errors:
-                logger.error("Error de extraccion: %s | archivo=%s", error, source.archive_path)
-            writer.copy_error_artifacts([source.archive_path])
-            if not extraction.xml_files:
-                summary.errores += 1
-                if source.message_id:
-                    message_statuses[source.message_id] = "error"
-                continue
-
-        summary.xml_encontrados += len(extraction.xml_files)
-
-        for xml_path in extraction.xml_files:
-            primary_pdf, backup_pdfs = choose_best_pdf(xml_path, extraction.pdf_files)
-            related_pdfs = [pdf for pdf in [primary_pdf, *backup_pdfs] if pdf]
-
             try:
-                invoice_data = parse_invoice_xml(str(xml_path))
-                invoice_data["archivo_xml"] = xml_path.name
-                invoice_data["archivo_pdf"] = primary_pdf.name if primary_pdf else ""
-                invoice_data["message_id"] = source.message_id
-            except Exception as exc:
-                logger.exception("Error parseando XML %s", xml_path)
-                writer.copy_error_artifacts([source.archive_path, xml_path, *related_pdfs])
+                extraction = extractor.extract(source.archive_path)
+                logger.info("Archivo comprimido extraido: %s", source.archive_path)
+            except Exception as exc:  # pragma: no cover
+                logger.exception("Error de extraccion al procesar %s", source.archive_path)
+                writer.copy_error_artifacts([source.archive_path])
                 summary.errores += 1
                 if source.message_id:
                     message_statuses[source.message_id] = "error"
                 continue
 
-            planned_paths = writer.planned_paths(invoice_data, xml_path, related_pdfs)
+            if extraction.errors:
+                for error in extraction.errors:
+                    logger.error("Error de extraccion: %s | archivo=%s", error, source.archive_path)
+                writer.copy_error_artifacts([source.archive_path])
+                if not extraction.xml_files:
+                    summary.errores += 1
+                    if source.message_id:
+                        message_statuses[source.message_id] = "error"
+                    continue
 
-            csv_duplicate = writer.check_csv_duplicate(invoice_data)
-            if csv_duplicate:
-                decision = DuplicateDecision(True, csv_duplicate[0], csv_duplicate[1])
-                checker.register_duplicate_event(
-                    invoice_data,
-                    decision=decision,
-                    message_id=source.message_id,
-                    remitente=source.remitente,
-                    asunto=source.asunto,
-                    filename=source.filename or source.archive_path.name,
-                )
-                logger.info(checker.duplicate_log_message(decision))
-                summary.duplicadas += 1
-                continue
+            summary.xml_encontrados += len(extraction.xml_files)
 
-            decision = checker.reserve_invoice(invoice_data, planned_paths)
-            if decision.is_duplicate:
-                checker.register_duplicate_event(
-                    invoice_data,
-                    decision=decision,
-                    message_id=source.message_id,
-                    remitente=source.remitente,
-                    asunto=source.asunto,
-                    filename=source.filename or source.archive_path.name,
-                )
-                logger.info(checker.duplicate_log_message(decision))
-                summary.duplicadas += 1
-                continue
+            for xml_path in extraction.xml_files:
+                primary_pdf, backup_pdfs = choose_best_pdf(xml_path, extraction.pdf_files)
+                related_pdfs = [pdf for pdf in [primary_pdf, *backup_pdfs] if pdf]
 
-            try:
-                final_paths = writer.write_outputs(invoice_data, xml_path, related_pdfs, planned_paths)
-                if not storage.register_invoice(invoice_data, final_paths):
-                    raise OutputDuplicateError("HASH_XML", invoice_data.get("hash_xml", ""))
-                if supabase_writer.enabled:
-                    supabase_writer.sync_invoice(invoice_data, final_paths)
-                logger.info(
-                    "Factura nueva registrada: %s CUFE %s",
-                    invoice_data.get("numero_factura_completo", ""),
-                    invoice_data.get("cufe") or invoice_data.get("hash_xml", ""),
+                try:
+                    invoice_data = parse_invoice_xml(str(xml_path))
+                    invoice_data["archivo_xml"] = xml_path.name
+                    invoice_data["archivo_pdf"] = primary_pdf.name if primary_pdf else ""
+                    invoice_data["message_id"] = source.message_id
+                except Exception as exc:
+                    logger.exception("Error parseando XML %s", xml_path)
+                    writer.copy_error_artifacts([source.archive_path, xml_path, *related_pdfs])
+                    summary.errores += 1
+                    if source.message_id:
+                        message_statuses[source.message_id] = "error"
+                    continue
+
+                planned_paths = writer.planned_paths(invoice_data, xml_path, related_pdfs)
+
+                csv_duplicate = writer.check_csv_duplicate(invoice_data)
+                if csv_duplicate:
+                    decision = DuplicateDecision(True, csv_duplicate[0], csv_duplicate[1])
+                    checker.register_duplicate_event(
+                        invoice_data,
+                        decision=decision,
+                        message_id=source.message_id,
+                        remitente=source.remitente,
+                        asunto=source.asunto,
+                        filename=source.filename or source.archive_path.name,
+                    )
+                    logger.info(checker.duplicate_log_message(decision))
+                    summary.duplicadas += 1
+                    continue
+
+                decision = checker.reserve_invoice(invoice_data, planned_paths)
+                if decision.is_duplicate:
+                    checker.register_duplicate_event(
+                        invoice_data,
+                        decision=decision,
+                        message_id=source.message_id,
+                        remitente=source.remitente,
+                        asunto=source.asunto,
+                        filename=source.filename or source.archive_path.name,
+                    )
+                    logger.info(checker.duplicate_log_message(decision))
+                    summary.duplicadas += 1
+                    continue
+
+                try:
+                    final_paths = writer.write_outputs(invoice_data, xml_path, related_pdfs, planned_paths)
+                    if supabase_writer.enabled:
+                        supabase_writer.sync_invoice(invoice_data, final_paths)
+                    if not storage.register_invoice(invoice_data, final_paths):
+                        raise OutputDuplicateError("HASH_XML", invoice_data.get("hash_xml", ""))
+                    writer.append_csv(invoice_data, final_paths)
+                    logger.info(
+                        "Factura nueva registrada: %s CUFE %s",
+                        invoice_data.get("numero_factura_completo", ""),
+                        invoice_data.get("cufe") or invoice_data.get("hash_xml", ""),
+                    )
+                    summary.nuevas += 1
+                except SupabaseSyncError:
+                    storage.discard_invoice_reservation(invoice_data)
+                    logger.exception(
+                        "La factura %s no se pudo sincronizar con Supabase y se reintentara en el siguiente ciclo.",
+                        invoice_data.get("numero_factura_completo", ""),
+                    )
+                    summary.errores += 1
+                except OutputDuplicateError as exc:
+                    storage.discard_invoice_reservation(invoice_data)
+                    duplicate_decision = DuplicateDecision(True, exc.reason, exc.value)
+                    checker.register_duplicate_event(
+                        invoice_data,
+                        decision=duplicate_decision,
+                        message_id=source.message_id,
+                        remitente=source.remitente,
+                        asunto=source.asunto,
+                        filename=source.filename or source.archive_path.name,
+                    )
+                    logger.info(checker.duplicate_log_message(duplicate_decision))
+                    summary.duplicadas += 1
+                except Exception as exc:
+                    storage.discard_invoice_reservation(invoice_data)
+                    logger.exception("Error escribiendo salidas para XML %s", xml_path)
+                    writer.copy_error_artifacts([source.archive_path, xml_path, *related_pdfs])
+                    summary.errores += 1
+                    if source.message_id:
+                        message_statuses[source.message_id] = "error"
+        finally:
+            if extraction is not None:
+                writer.cleanup_temporary_artifacts(
+                    source.archive_path,
+                    extraction.extraction_dir,
+                    cleanup_archive=source.cleanup_archive,
                 )
-                summary.nuevas += 1
-            except SupabaseSyncError:
-                logger.exception(
-                    "La factura %s se guardo localmente pero fallo la sincronizacion con Supabase.",
-                    invoice_data.get("numero_factura_completo", ""),
-                )
-                summary.nuevas += 1
-            except OutputDuplicateError as exc:
-                storage.discard_invoice_reservation(invoice_data)
-                duplicate_decision = DuplicateDecision(True, exc.reason, exc.value)
-                checker.register_duplicate_event(
-                    invoice_data,
-                    decision=duplicate_decision,
-                    message_id=source.message_id,
-                    remitente=source.remitente,
-                    asunto=source.asunto,
-                    filename=source.filename or source.archive_path.name,
-                )
-                logger.info(checker.duplicate_log_message(duplicate_decision))
-                summary.duplicadas += 1
-            except Exception as exc:
-                storage.discard_invoice_reservation(invoice_data)
-                logger.exception("Error escribiendo salidas para XML %s", xml_path)
-                writer.copy_error_artifacts([source.archive_path, xml_path, *related_pdfs])
-                summary.errores += 1
-                if source.message_id:
-                    message_statuses[source.message_id] = "error"
 
     logger.info(
         "Resumen ciclo: nuevas=%s duplicadas=%s errores=%s",
@@ -200,7 +211,7 @@ def process_local_folder(
     supabase_writer: SupabaseWriter,
     logger: Any,
 ) -> CycleSummary:
-    sources = [RarSource(archive_path=path, filename=path.name) for path in list_archive_files(folder)]
+    sources = [RarSource(archive_path=path, filename=path.name, cleanup_archive=False) for path in list_archive_files(folder)]
     summary, _ = process_sources(
         sources,
         storage=storage,
