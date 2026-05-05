@@ -43,6 +43,8 @@ def _build_invoice_xml(
     customer_name: str = "Comprador SAS",
     supplier_scheme: str = "31",
     customer_scheme: str = "13",
+    supplier_tax_level_code: str = "O-13;O-23",
+    customer_tax_level_code: str = "R-99-PN",
     currency: str = "COP",
     cufe: str = "CUFE-ABC-123",
     subtotal: str = "1000.00",
@@ -57,6 +59,7 @@ def _build_invoice_xml(
           <cac:Party>
             <cac:PartyTaxScheme>
               <cbc:CompanyID schemeID="{customer_scheme}">{customer_nit}</cbc:CompanyID>
+              <cbc:TaxLevelCode>{customer_tax_level_code}</cbc:TaxLevelCode>
             </cac:PartyTaxScheme>
             <cac:PartyLegalEntity>
               <cbc:RegistrationName>{customer_name}</cbc:RegistrationName>
@@ -85,6 +88,7 @@ def _build_invoice_xml(
         <cac:Party>
           <cac:PartyTaxScheme>
             <cbc:CompanyID schemeID="{supplier_scheme}">{supplier_nit}</cbc:CompanyID>
+            <cbc:TaxLevelCode>{supplier_tax_level_code}</cbc:TaxLevelCode>
           </cac:PartyTaxScheme>
           <cac:PartyLegalEntity>
             <cbc:RegistrationName>{supplier_name}</cbc:RegistrationName>
@@ -135,6 +139,8 @@ def test_parse_invoice_with_iva_cufe_prefix_and_parties():
     assert result["razon_social_emisor"] == "Proveedor SAS"
     assert result["nit_adquiriente"] == "800999111"
     assert result["razon_social_adquiriente"] == "Comprador SAS"
+    assert result["responsabilidad_fiscal_emisor"] == "O-13;O-23"
+    assert result["responsabilidad_fiscal_adquiriente"] == "R-99-PN"
     assert result["base_iva"] == Decimal("1000.00")
     assert result["iva"] == Decimal("190.00")
     assert result["total"] == Decimal("1190.00")
@@ -223,6 +229,22 @@ def test_parse_invoice_with_missing_fields():
     assert result["razon_social_adquiriente"] == ""
     assert result["razon_social_emisor"] == "Solo Proveedor"
     assert result["estado_procesamiento"] == "OK"
+
+
+def test_parse_person_natural_name_parts_for_cc():
+    tmp_path = _new_test_dir()
+    xml = _build_invoice_xml(
+        customer_name="HECTOR FABIO MARIN AREHORTUA",
+        customer_nit="1088030477",
+        customer_scheme="13",
+    )
+    result = parse_invoice_xml(str(_write_xml(tmp_path, xml, name="persona_cc.xml")))
+
+    assert result["tipo_identificacion_adquiriente"] == "CC"
+    assert result["nombre1_adquiriente"] == "HECTOR"
+    assert result["nombre2_adquiriente"] == "FABIO"
+    assert result["apellido1_adquiriente"] == "MARIN"
+    assert result["apellido2_adquiriente"] == "AREHORTUA"
 
 
 def test_parse_invoice_hash_and_fallback_key_are_populated():

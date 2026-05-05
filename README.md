@@ -8,6 +8,7 @@ Automatizacion en Python para Windows que revisa un correo de facturas de compra
 - Descarga todos los adjuntos `.rar` y `.zip` encontrados en correos recientes.
 - Extrae XML y PDF desde cada archivo comprimido. Para `.rar` usa `rarfile` con fallback a `7-Zip` o `UnRAR`; para `.zip` usa `zipfile` de Python.
 - Parsea el XML DIAN/UBL y extrae datos del emisor, adquiriente, impuestos, subtotal, total, moneda y CUFE.
+- Extrae tambien `TaxLevelCode` como responsabilidad fiscal y separa nombres/apellidos cuando identifica personas naturales con CC/CE/Pasaporte.
 - Guarda un TXT por factura, actualiza un CSV consolidado y registra todo en SQLite.
 - Nunca duplica una factura en `C:\FacturasDIAN\salida`.
 
@@ -19,6 +20,54 @@ La deduplicacion se hace en este orden:
 
 `message_id` controla correos, no facturas.  
 `sha256` controla adjuntos, no facturas.
+
+## Responsabilidad fiscal y personas naturales
+
+El XML DIAN suele traer la responsabilidad fiscal en `TaxLevelCode`.
+
+Ejemplos reales:
+
+- `R-99-PN`
+- `O-13;O-23`
+- `O-47`
+
+El proyecto guarda ese valor crudo en:
+
+- `responsabilidad_fiscal_emisor`
+- `responsabilidad_fiscal_adquiriente`
+
+Y cuando el codigo permite inferirlo con claridad, tambien llena:
+
+- `regimen_fiscal_emisor`
+- `regimen_fiscal_adquiriente`
+
+Por ahora la inferencia automatica marca:
+
+- `O-47` -> `SIMPLE`
+
+Para evitar suposiciones erradas, otros codigos se guardan tal cual sin forzar `ordinario`.
+
+Si el tipo de identificacion corresponde a persona natural, por ejemplo `CC`, el sistema ademas separa:
+
+- `nombre1`
+- `nombre2`
+- `apellido1`
+- `apellido2`
+
+Ejemplo:
+
+```text
+HECTOR FABIO MARIN AREHORTUA
+```
+
+se guarda como:
+
+```text
+nombre1=HECTOR
+nombre2=FABIO
+apellido1=MARIN
+apellido2=AREHORTUA
+```
 
 ## Estructura
 

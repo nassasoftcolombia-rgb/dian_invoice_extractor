@@ -12,6 +12,7 @@ from .utils import (
     normalize_identifier_type,
     normalize_whitespace,
     sha256_for_bytes,
+    split_person_name,
     split_invoice_number,
     to_decimal,
 )
@@ -108,6 +109,27 @@ def _extract_party_name(party_node: etree._Element | None) -> str:
     )
 
 
+def _extract_tax_level_code(party_node: etree._Element | None) -> str:
+    if party_node is None:
+        return ""
+    return _xpath_text(
+        party_node,
+        [
+            ".//*[local-name()='PartyTaxScheme']/*[local-name()='TaxLevelCode']/text()",
+            ".//*[local-name()='TaxLevelCode']/text()",
+        ],
+    )
+
+
+def _infer_regimen_from_tax_level_code(tax_level_code: str) -> str:
+    normalized = normalize_whitespace(tax_level_code).upper()
+    if not normalized:
+        return ""
+    if "47" in normalized:
+        return "SIMPLE"
+    return ""
+
+
 def _extract_party(root: etree._Element, local_name: str) -> dict[str, str]:
     party_node = _find_first(
         root,
@@ -119,10 +141,21 @@ def _extract_party(root: etree._Element, local_name: str) -> dict[str, str]:
         ],
     )
     nit, tipo = _extract_company_id(party_node)
+    razon_social = _extract_party_name(party_node)
+    tipo = tipo
+    person_name = (
+        split_person_name(razon_social)
+        if tipo in {"CC", "CE", "PASAPORTE"} and razon_social
+        else {"nombre1": "", "nombre2": "", "apellido1": "", "apellido2": ""}
+    )
+    tax_level_code = _extract_tax_level_code(party_node)
     return {
         "nit": nit,
         "tipo_identificacion": tipo,
-        "razon_social": _extract_party_name(party_node),
+        "razon_social": razon_social,
+        "responsabilidad_fiscal": tax_level_code,
+        "regimen_fiscal": _infer_regimen_from_tax_level_code(tax_level_code),
+        **person_name,
     }
 
 
@@ -330,9 +363,21 @@ def parse_invoice_xml(xml_path: str) -> dict[str, Any]:
         "nit_emisor": supplier["nit"],
         "tipo_identificacion_emisor": supplier["tipo_identificacion"],
         "razon_social_emisor": supplier["razon_social"],
+        "responsabilidad_fiscal_emisor": supplier.get("responsabilidad_fiscal", ""),
+        "regimen_fiscal_emisor": supplier.get("regimen_fiscal", ""),
+        "nombre1_emisor": supplier.get("nombre1", ""),
+        "nombre2_emisor": supplier.get("nombre2", ""),
+        "apellido1_emisor": supplier.get("apellido1", ""),
+        "apellido2_emisor": supplier.get("apellido2", ""),
         "nit_adquiriente": customer["nit"],
         "tipo_identificacion_adquiriente": customer["tipo_identificacion"],
         "razon_social_adquiriente": customer["razon_social"],
+        "responsabilidad_fiscal_adquiriente": customer.get("responsabilidad_fiscal", ""),
+        "regimen_fiscal_adquiriente": customer.get("regimen_fiscal", ""),
+        "nombre1_adquiriente": customer.get("nombre1", ""),
+        "nombre2_adquiriente": customer.get("nombre2", ""),
+        "apellido1_adquiriente": customer.get("apellido1", ""),
+        "apellido2_adquiriente": customer.get("apellido2", ""),
         "excluido": tax_values["excluido"],
         "exento": tax_values["exento"],
         "base_iva": tax_values["base_iva"],

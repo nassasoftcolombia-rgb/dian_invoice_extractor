@@ -18,9 +18,21 @@ PROCESSED_INVOICE_COLUMNS = [
     "nit_emisor",
     "tipo_identificacion_emisor",
     "razon_social_emisor",
+    "responsabilidad_fiscal_emisor",
+    "regimen_fiscal_emisor",
+    "nombre1_emisor",
+    "nombre2_emisor",
+    "apellido1_emisor",
+    "apellido2_emisor",
     "nit_adquiriente",
     "tipo_identificacion_adquiriente",
     "razon_social_adquiriente",
+    "responsabilidad_fiscal_adquiriente",
+    "regimen_fiscal_adquiriente",
+    "nombre1_adquiriente",
+    "nombre2_adquiriente",
+    "apellido1_adquiriente",
+    "apellido2_adquiriente",
     "excluido",
     "exento",
     "base_iva",
@@ -73,9 +85,21 @@ class Storage:
             nit_emisor TEXT,
             tipo_identificacion_emisor TEXT,
             razon_social_emisor TEXT,
+            responsabilidad_fiscal_emisor TEXT,
+            regimen_fiscal_emisor TEXT,
+            nombre1_emisor TEXT,
+            nombre2_emisor TEXT,
+            apellido1_emisor TEXT,
+            apellido2_emisor TEXT,
             nit_adquiriente TEXT,
             tipo_identificacion_adquiriente TEXT,
             razon_social_adquiriente TEXT,
+            responsabilidad_fiscal_adquiriente TEXT,
+            regimen_fiscal_adquiriente TEXT,
+            nombre1_adquiriente TEXT,
+            nombre2_adquiriente TEXT,
+            apellido1_adquiriente TEXT,
+            apellido2_adquiriente TEXT,
             excluido NUMERIC,
             exento NUMERIC,
             base_iva NUMERIC,
@@ -150,6 +174,18 @@ class Storage:
         with self._connect() as connection:
             connection.executescript(script)
             self._ensure_column(connection, "processed_invoices", "descuento", "NUMERIC")
+            self._ensure_column(connection, "processed_invoices", "responsabilidad_fiscal_emisor", "TEXT")
+            self._ensure_column(connection, "processed_invoices", "regimen_fiscal_emisor", "TEXT")
+            self._ensure_column(connection, "processed_invoices", "nombre1_emisor", "TEXT")
+            self._ensure_column(connection, "processed_invoices", "nombre2_emisor", "TEXT")
+            self._ensure_column(connection, "processed_invoices", "apellido1_emisor", "TEXT")
+            self._ensure_column(connection, "processed_invoices", "apellido2_emisor", "TEXT")
+            self._ensure_column(connection, "processed_invoices", "responsabilidad_fiscal_adquiriente", "TEXT")
+            self._ensure_column(connection, "processed_invoices", "regimen_fiscal_adquiriente", "TEXT")
+            self._ensure_column(connection, "processed_invoices", "nombre1_adquiriente", "TEXT")
+            self._ensure_column(connection, "processed_invoices", "nombre2_adquiriente", "TEXT")
+            self._ensure_column(connection, "processed_invoices", "apellido1_adquiriente", "TEXT")
+            self._ensure_column(connection, "processed_invoices", "apellido2_adquiriente", "TEXT")
 
     def _ensure_column(
         self,
@@ -266,9 +302,21 @@ class Storage:
             "nit_emisor": invoice_data.get("nit_emisor", ""),
             "tipo_identificacion_emisor": invoice_data.get("tipo_identificacion_emisor", ""),
             "razon_social_emisor": invoice_data.get("razon_social_emisor", ""),
+            "responsabilidad_fiscal_emisor": invoice_data.get("responsabilidad_fiscal_emisor", ""),
+            "regimen_fiscal_emisor": invoice_data.get("regimen_fiscal_emisor", ""),
+            "nombre1_emisor": invoice_data.get("nombre1_emisor", ""),
+            "nombre2_emisor": invoice_data.get("nombre2_emisor", ""),
+            "apellido1_emisor": invoice_data.get("apellido1_emisor", ""),
+            "apellido2_emisor": invoice_data.get("apellido2_emisor", ""),
             "nit_adquiriente": invoice_data.get("nit_adquiriente", ""),
             "tipo_identificacion_adquiriente": invoice_data.get("tipo_identificacion_adquiriente", ""),
             "razon_social_adquiriente": invoice_data.get("razon_social_adquiriente", ""),
+            "responsabilidad_fiscal_adquiriente": invoice_data.get("responsabilidad_fiscal_adquiriente", ""),
+            "regimen_fiscal_adquiriente": invoice_data.get("regimen_fiscal_adquiriente", ""),
+            "nombre1_adquiriente": invoice_data.get("nombre1_adquiriente", ""),
+            "nombre2_adquiriente": invoice_data.get("nombre2_adquiriente", ""),
+            "apellido1_adquiriente": invoice_data.get("apellido1_adquiriente", ""),
+            "apellido2_adquiriente": invoice_data.get("apellido2_adquiriente", ""),
             "excluido": decimal_to_string(invoice_data.get("excluido", "0")),
             "exento": decimal_to_string(invoice_data.get("exento", "0")),
             "base_iva": decimal_to_string(invoice_data.get("base_iva", "0")),
@@ -500,9 +548,21 @@ class Storage:
                     "nit_emisor": row.get("nit_emisor", ""),
                     "tipo_identificacion_emisor": row.get("tipo_identificacion_emisor", ""),
                     "razon_social_emisor": row.get("razon_social_emisor", ""),
+                    "responsabilidad_fiscal_emisor": row.get("responsabilidad_fiscal_emisor", ""),
+                    "regimen_fiscal_emisor": row.get("regimen_fiscal_emisor", ""),
+                    "nombre1_emisor": row.get("nombre1_emisor", ""),
+                    "nombre2_emisor": row.get("nombre2_emisor", ""),
+                    "apellido1_emisor": row.get("apellido1_emisor", ""),
+                    "apellido2_emisor": row.get("apellido2_emisor", ""),
                     "nit_adquiriente": row.get("nit_adquiriente", ""),
                     "tipo_identificacion_adquiriente": row.get("tipo_identificacion_adquiriente", ""),
                     "razon_social_adquiriente": row.get("razon_social_adquiriente", ""),
+                    "responsabilidad_fiscal_adquiriente": row.get("responsabilidad_fiscal_adquiriente", ""),
+                    "regimen_fiscal_adquiriente": row.get("regimen_fiscal_adquiriente", ""),
+                    "nombre1_adquiriente": row.get("nombre1_adquiriente", ""),
+                    "nombre2_adquiriente": row.get("nombre2_adquiriente", ""),
+                    "apellido1_adquiriente": row.get("apellido1_adquiriente", ""),
+                    "apellido2_adquiriente": row.get("apellido2_adquiriente", ""),
                     "excluido": row.get("excluido", "0"),
                     "exento": row.get("exento", "0"),
                     "base_iva": row.get("base_iva", "0"),

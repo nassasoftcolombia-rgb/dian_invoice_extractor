@@ -164,3 +164,34 @@ def list_archive_files(folder: Path) -> list[Path]:
     return sorted(
         path for path in folder.iterdir() if path.is_file() and path.suffix.lower() in supported_suffixes
     )
+
+
+def split_person_name(full_name: str) -> dict[str, str]:
+    tokens = [token for token in normalize_whitespace(full_name).split(" ") if token]
+    result = {
+        "nombre1": "",
+        "nombre2": "",
+        "apellido1": "",
+        "apellido2": "",
+    }
+    if not tokens:
+        return result
+    if len(tokens) == 1:
+        result["nombre1"] = tokens[0]
+        return result
+    if len(tokens) == 2:
+        result["nombre1"], result["apellido1"] = tokens
+        return result
+    if len(tokens) == 3:
+        result["nombre1"], result["apellido1"], result["apellido2"] = tokens
+        return result
+
+    result["nombre1"] = tokens[0]
+    result["nombre2"] = tokens[1]
+    result["apellido1"] = tokens[-2]
+    result["apellido2"] = tokens[-1]
+    if len(tokens) > 4:
+        middle = tokens[2:-2]
+        if middle:
+            result["nombre2"] = " ".join([result["nombre2"], *middle])
+    return result
